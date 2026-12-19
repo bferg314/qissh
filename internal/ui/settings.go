@@ -29,10 +29,11 @@ type settingItem struct {
 }
 
 var connectModeText = map[string]string{
-	config.ConnectAuto:    "auto: zellij tab, else Windows Terminal tab, else this terminal",
+	config.ConnectAuto:    "auto: zellij, Windows Terminal or herdr tab, else this terminal",
 	config.ConnectInPlace: "in this terminal",
 	config.ConnectZellij:  "in a new zellij tab",
 	config.ConnectWT:      "in a new Windows Terminal tab",
+	config.ConnectHerdr:   "in a new herdr tab",
 	config.ConnectShell:   "quit and run ssh from your shell (lands in its history)",
 }
 
@@ -52,6 +53,8 @@ func (a *App) settingItems() []settingItem {
 		mode.warn = "not in zellij now"
 	case a.cfg.ConnectMode == config.ConnectWT && !launcher.InWindowsTerminal():
 		mode.warn = "not in Windows Terminal now"
+	case a.cfg.ConnectMode == config.ConnectHerdr && !launcher.InHerdr():
+		mode.warn = "not in herdr now"
 	case a.cfg.ConnectMode == config.ConnectShell && a.cmdFile == "":
 		mode.warn = "needs the shell integration"
 	}

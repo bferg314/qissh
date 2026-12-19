@@ -7,7 +7,7 @@ A terminal dashboard for the hosts in your `~/.ssh/config`. Pick one and you're 
 ![QiSSH's Hosts tab: six hosts with their status, target, tags and last connection, and the detail pane for web1](docs/screenshot.png)
 
 - **See which hosts are up** at a glance, including through jump hosts and on your Tailscale tailnet, and check that key logins work.
-- **Connect with a key press or a double-click**, in this terminal or a new zellij or Windows Terminal tab.
+- **Connect with a key press or a double-click**, in this terminal or a new zellij, Windows Terminal or herdr tab.
 - **Add, edit and delete hosts** without opening the file. Comments, formatting and everything else in it are kept, every save is checked by ssh first, and the old file is backed up.
 - **Manage keys**: make them, load them into the agent, and copy them to hosts (Linux, macOS and Windows hosts alike).
 - **Find machines to add** from your tailnet and `known_hosts`.
@@ -59,7 +59,7 @@ If `qs` clashes with something, set `alias_name` in the config and the function 
 Every host in your ssh config, including files pulled in with `Include`, with where it connects to (as `ssh -G` resolves it) and when you last connected from QiSSH. Hosts you use most are listed first.
 
 - `enter` connects. `/` filters by alias or hostname, and `enter` in the filter connects straight away once only one host is left.
-- `space` selects several hosts and `enter` opens one tab each (inside zellij or Windows Terminal). `a` selects all and `esc` clears the selection.
+- `space` selects several hosts and `enter` opens one tab each (inside zellij, Windows Terminal or herdr). `a` selects all and `esc` clears the selection.
 - `m` lists everything you can do to the host, with each action's key.
 - `y` copies the ssh command, alias, hostname, `user@hostname` or the host's whole block.
 - `n` adds a host and `e` edits the selected one: alias, HostName, User, Port, IdentityFile and ProxyJump, plus tags, a web page and notes. The edit form also has **Delete host**, which asks first.
@@ -189,12 +189,17 @@ The `connect_mode` setting (change it on the Settings tab) decides where a sessi
 
 | Mode | |
 |---|---|
-| `auto` (default) | A new zellij tab when QiSSH runs inside zellij, a new Windows Terminal tab inside Windows Terminal, otherwise this terminal |
+| `auto` (default) | A new zellij tab when QiSSH runs inside zellij, a new Windows Terminal tab inside Windows Terminal, a new herdr tab inside herdr, otherwise this terminal |
 | `in_place` | This terminal. QiSSH quits and ssh takes over, unless **Stay open** is on, in which case you come back to the list when the session ends |
-| `zellij` / `wt` | Always a new zellij / Windows Terminal tab |
+| `zellij` / `wt` / `herdr` | Always a new zellij / Windows Terminal / herdr tab |
 | `shell` | QiSSH quits and `qs` runs `ssh <alias>` in your shell, so it lands in your shell history (needs the shell integration) |
 
 `qs <host>` from the command line always connects in the current terminal.
+
+[herdr](https://herdr.dev) comes in two kinds and QiSSH works in both, opening the tab in the space it is in:
+
+- **The Herdr app** (terminals run by herdr-core): the tab is added at the end of the space, and the app stays on QiSSH's tab, since herdr-core has no way to switch it. The tab closes when the session ends. If ssh itself fails, or a tool ends with an error, it waits for `enter` first so you can read why. Sessions keep running after QiSSH quits.
+- **The herdr TUI**: herdr switches to the new tab. The command runs in the tab's shell, which stays open when the session ends.
 
 ## Config
 
@@ -203,7 +208,7 @@ On first run QiSSH writes `config.toml` to your OS config folder (`%AppData%\qis
 ```toml
 ssh_config = "~/.ssh/config"   # another file is passed to ssh with -F
 alias_name = "qs"
-connect_mode = "auto"           # auto | in_place | zellij | wt | shell
+connect_mode = "auto"           # auto | in_place | zellij | wt | herdr | shell
 stay_open = false
 check_interval = "60s"          # "0" checks only at start and on r
 check_timeout = "2s"
@@ -241,7 +246,7 @@ mode = "terminal"               # suspends qissh until the tool exits
 enabled = true
 ```
 
-Tool arguments can use `{alias}`, `{hostname}`, `{user}`, `{port}` and `{home}` (`/home/<user>`, or `/root`). Inside zellij, terminal tools open in a new tab unless they set `in_place = true`.
+Tool arguments can use `{alias}`, `{hostname}`, `{user}`, `{port}` and `{home}` (`/home/<user>`, or `/root`). Inside zellij or herdr, terminal tools open in a new tab unless they set `in_place = true`.
 
 Connection history (`history.json`) and host facts (`facts.json`) are kept in your OS cache folder.
 

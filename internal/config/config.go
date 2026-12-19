@@ -27,15 +27,16 @@ const (
 
 // Where an SSH session runs; see PLAN.md §5.
 const (
-	ConnectAuto    = "auto"     // zellij, then Windows Terminal, then in place
+	ConnectAuto    = "auto"     // zellij, then Windows Terminal, then herdr, then in place
 	ConnectInPlace = "in_place" // in this terminal
 	ConnectZellij  = "zellij"   // a new zellij tab
 	ConnectWT      = "wt"       // a new Windows Terminal tab
+	ConnectHerdr   = "herdr"    // a new herdr tab
 	ConnectShell   = "shell"    // quit and let the qs wrapper run ssh
 )
 
 // ConnectModes lists the modes in the order Settings cycles through them.
-var ConnectModes = []string{ConnectAuto, ConnectInPlace, ConnectZellij, ConnectWT, ConnectShell}
+var ConnectModes = []string{ConnectAuto, ConnectInPlace, ConnectZellij, ConnectWT, ConnectHerdr, ConnectShell}
 
 // DefaultSSHConfig is the user's ssh config. qissh only passes -F to
 // ssh when SSHConfig is set to something else.
@@ -51,7 +52,7 @@ type Tool struct {
 	Mode    string   `toml:"mode"`
 	Enabled bool     `toml:"enabled"`
 	// InPlace keeps a terminal tool in qissh's own terminal even
-	// inside zellij.
+	// inside zellij or herdr.
 	InPlace bool `toml:"in_place,omitempty"`
 	// AutoDisabled marks a tool qissh switched off because its command
 	// wasn't installed. It is switched back on once the command appears.
@@ -160,7 +161,7 @@ func (c *Config) Save(path string) error {
 	}
 	var buf bytes.Buffer
 	buf.WriteString("# qissh configuration\n" +
-		"# connect_mode: auto, in_place, zellij, wt or shell\n" +
+		"# connect_mode: auto, in_place, zellij, wt, herdr or shell\n" +
 		"# Tool args: {alias}, {hostname}, {user}, {port} and {home} are replaced.\n" +
 		"# Tool modes: \"terminal\" (suspends qissh) or \"detach\" (runs in background).\n\n")
 	if err := toml.NewEncoder(&buf).Encode(c); err != nil {

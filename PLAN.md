@@ -39,7 +39,7 @@ Separate repo; code is copied, not shared, as with dockgit.
 | detail pane (`detail.go`) | Beside the list at ≥100 columns, full screen when narrower; `J`/`K`/`ctrl+d`/`ctrl+u` scroll; `d` toggles. |
 | `internal/config` | `ExpandPath`, `~` and env var handling, versioned TOML, pinned/hidden marks. New schema (§8). |
 | `internal/cache` | Not copied: no startup cache was needed (Decisions, 1). Connection history has its own small package. |
-| `internal/launcher` | Tools (detach / terminal), zellij tabs, `OpenURL`. Adds Windows Terminal tabs. |
+| `internal/launcher` | Tools (detach / terminal), zellij tabs, `OpenURL`. Adds Windows Terminal and herdr tabs. |
 | `internal/shell` | `qissh init <shell>`, now defining `qs` plus completion of host aliases (§6). |
 
 Same dependencies: `charm.land/bubbletea/v2`, `bubbles/v2`, `lipgloss/v2`, `BurntSushi/toml`, `sahilm/fuzzy`. No SSH library: everything goes through the `ssh`, `ssh-keygen`, `ssh-add` and (optionally) `tailscale` commands behind one `Runner` interface, so the UI is tested with a fake, exactly as dockgit does with `docker`.
@@ -96,9 +96,10 @@ Where the session runs (`connect_mode`, default `auto`):
 | `in_place` | QiSSH suspends (`tea.ExecProcess`) and the session takes over the terminal. When it ends, QiSSH **quits** (it's a launcher), unless `stay_open = true`, in which case you're back in the list with a toast if ssh exited with an error. |
 | `zellij` | Inside zellij: a new tab named after the host, QiSSH stays open (folgit's `ZellijTab`). |
 | `wt` | Inside Windows Terminal (`WT_SESSION` set): `wt -w 0 nt --title <alias> ssh <alias>`, QiSSH stays open. |
+| `herdr` | Inside herdr: a new tab in QiSSH's space, QiSSH stays open. In the herdr TUI (`HERDR_ENV=1`): `herdr tab create --label <alias> --focus`, then `herdr pane run`. In herdr-core (`HC_TERMINAL_ID`): `hc run` with QiSSH's own `herdr.space` label and a fresh `herdr.tab`, which the Herdr app shows as a tab (Decisions, 34). |
 | `shell` | QiSSH exits and the `qs` wrapper runs `ssh <alias>` in your own shell, so it lands in shell history. Uses a `--cmd-file` the way folgit's `g` uses `--cwd-file`. |
 
-`auto` picks `zellij`, then `wt`, then `in_place`. With several hosts selected (`space`), `enter` opens one tab each (zellij and wt only).
+`auto` picks `zellij`, then `wt`, then `herdr`, then `in_place`. With several hosts selected (`space`), `enter` opens one tab each (zellij, wt and herdr only).
 
 Each connection is recorded (alias and time) in the cache, which powers "last connected", `qs -`, and the default sort: pinned, then frecency (frequent and recent first).
 
@@ -185,7 +186,7 @@ Toggles and values, saved to `config.toml` as they change (as in folgit, this dr
 version = 1
 ssh_config = "~/.ssh/config"
 alias_name = "qs"
-connect_mode = "auto"         # auto | in_place | zellij | wt | shell
+connect_mode = "auto"         # auto | in_place | zellij | wt | herdr | shell
 stay_open = false
 check_interval = "60s"        # "0" turns background checks off
 check_timeout = "2s"
@@ -239,7 +240,7 @@ internal/
   keys/             key discovery, fingerprints, agent, generate, copy-id
   remote/           run a command on hosts, facts
   run/              Runner interface over ssh, ssh-keygen, ssh-add, tailscale; fake for tests
-  launcher/         tools, zellij and Windows Terminal tabs, browser (from folgit)
+  launcher/         tools, zellij, Windows Terminal and herdr tabs, browser (from folgit)
   shell/            init scripts: qs function and alias completion (from folgit)
   ui/               the Bubble Tea app: one file per tab and view, plus forms, dialogs, help, status bar
 ```
@@ -332,3 +333,4 @@ Made while building:
 31. **Renamed from quick-ssh to qissh** (qi as in chi). "quick-ssh" was generic and taken (an iOS app, and `quicssh` sounds the same). The binary, module and folders are `qissh`, prose says QiSSH, and `qs` is unchanged. On start the old `quick-ssh` config and cache folders are renamed, unless a `qissh` one already exists.
 32. **`qs add` shares the form's code path.** The field checks (`HostFields.Check`), the `ssh -F <file> -G` validator and the main-file lookup moved out of the UI so `qs add` and `n` reject the same things and write the same block in the same place. Flags may come before, between or after the alias and target. A bare IPv6 address takes no port; `[addr]:port` does. There's no `--tag` yet: tags are added in the dashboard.
 33. **Mouse support, on by default** (`mouse = true`, a toggle in Settings, since it takes over the terminal's text selection until Shift is held). Renderers record clickable zones as they draw, in screen cells, the way the list's scroll offset and the detail pane's height are already recorded at render time; an event goes to the topmost zone that handles it, and each zone calls the same code as a key. Click moves, double-click (same cell within 400 ms) is `enter`, right-click is `m`, a click in the mark column is `space` without moving, and the wheel moves the list or scrolls the pane under the pointer. Overlays are modal: a click outside a menu, help, the doctor or run output closes it like `esc`, but not outside a form, where `esc` would discard typing. Cell-motion mode only, so no hover effects and no redraws on movement. Every tab's rows, popup actions, form fields and buttons, the Hosts column headings (sort), Settings checkboxes (a click on the label only moves there, since some rows open the editor), doctor findings and the status bar's `? help` and `!N to fix` are clickable; help, the doctor and run output scroll.
+34. **herdr-core tabs go through labels.** `hc` doesn't arrange windows; the Herdr app adopts any terminal labelled with a space and a tab. It adds such a tab at the end of the space and leaves the selected tab alone, and neither labels nor core's API can change that, so the notice says herdr stays on this tab. The app names a tab after its program and looks past `sh -c '..."$@"...' sh` to the next word, so ssh runs under a small `sh` wrapper whose next word is the alias. (The alternative was editing the app's own layout document.) The wrapper also waits for enter when ssh exits 255 or a tool fails, since `--rm` removes the terminal as soon as it ends. `--no-parent` keeps sessions alive after QiSSH quits. `SSH_AUTH_SOCK` is passed on because core starts programs with its own environment. A core terminal in no space counts as not being in herdr. On Windows there is no wrapper: the tab has ssh's name, and a failure is read with `hc read`.

@@ -129,6 +129,8 @@ func newTestApp(t *testing.T, w, h int) *testEnv {
 	t.Helper()
 	t.Setenv("ZELLIJ", "")
 	t.Setenv("WT_SESSION", "")
+	t.Setenv("HERDR_ENV", "")
+	t.Setenv("HC_TERMINAL_ID", "")
 	t.Setenv("VISUAL", "qissh-test-no-editor")
 	old := writeClipboard
 	writeClipboard = func(string) error { return nil }
@@ -273,7 +275,7 @@ func TestMultiSelectNeedsTabs(t *testing.T) {
 		t.Fatalf("selected %v", got)
 	}
 	press(a, "enter")
-	if len(a.Outcome().Argv) != 0 || !strings.Contains(a.toast.text, "zellij or Windows Terminal") {
+	if len(a.Outcome().Argv) != 0 || !strings.Contains(a.toast.text, "zellij, Windows Terminal or herdr") {
 		t.Fatalf("several hosts in place should be refused: %+v %q", a.Outcome(), a.toast.text)
 	}
 	press(a, "esc")
