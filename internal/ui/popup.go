@@ -49,6 +49,7 @@ func (a *App) openActions() tea.Cmd {
 		config.ConnectInPlace: "in this terminal",
 		config.ConnectZellij:  "in a new zellij tab",
 		config.ConnectWT:      "in a new Windows Terminal tab",
+		config.ConnectHerdr:   "in a new herdr tab",
 		config.ConnectShell:   "from your shell",
 	}[mode]
 	add("enter", "Connect", note, func() tea.Cmd { return a.connect(h.Alias) })

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"os/user"
@@ -25,7 +26,7 @@ func SSHArgv(cfg *config.Config, alias string) []string {
 }
 
 // connectMode is where sessions open now: auto picks zellij, then Windows
-// Terminal, then this terminal.
+// Terminal, then herdr, then this terminal.
 func (a *App) connectMode() string {
 	if a.cfg.ConnectMode != config.ConnectAuto {
 		return a.cfg.ConnectMode
@@ -35,6 +36,8 @@ func (a *App) connectMode() string {
 		return config.ConnectZellij
 	case launcher.InWindowsTerminal():
 		return config.ConnectWT
+	case herdrTabs():
+		return config.ConnectHerdr
 	}
 	return config.ConnectInPlace
 }
@@ -54,9 +57,13 @@ func (a *App) connect(aliases ...string) tea.Cmd {
 		if !launcher.InWindowsTerminal() {
 			return a.notify(2, "connect_mode is wt, but qissh isn't running inside Windows Terminal")
 		}
+	case config.ConnectHerdr:
+		if !herdrTabs() {
+			return a.notify(2, "connect_mode is herdr, but qissh isn't running in a herdr space")
+		}
 	default:
 		if len(aliases) > 1 {
-			return a.notify(2, "Opening several hosts at once needs zellij or Windows Terminal tabs")
+			return a.notify(2, "Opening several hosts at once needs zellij, Windows Terminal or herdr tabs")
 		}
 	}
 
@@ -66,6 +73,21 @@ func (a *App) connect(aliases ...string) tea.Cmd {
 	a.hosts.clearSelection()
 
 	switch mode {
+	case config.ConnectHerdr:
+		var cmds []tea.Cmd
+		for _, alias := range aliases {
+			argv := SSHArgv(a.cfg, alias)
+			cmds = append(cmds, func() tea.Msg {
+				return tabOpenedMsg{alias: alias, err: herdrTab(alias, argv)}
+			})
+		}
+		a.refresh()
+		what := aliases[0] + " in a new tab"
+		if len(aliases) > 1 {
+			what = fmt.Sprintf("%d hosts in new tabs", len(aliases))
+		}
+		// One after another, so the tabs are in the order of the list.
+		return tea.Batch(tea.Sequence(cmds...), a.notifyHerdr(what))
 	case config.ConnectZellij, config.ConnectWT:
 		var cmds []tea.Cmd
 		for _, alias := range aliases {
@@ -109,6 +131,15 @@ func (a *App) connect(aliases ...string) tea.Cmd {
 	return tea.Quit
 }
 
+// notifyHerdr says what was opened, and that it's up to you to go there
+// when herdr won't switch to it.
+func (a *App) notifyHerdr(what string) tea.Cmd {
+	if launcher.HerdrSwitches() {
+		return a.notify(1, "Opened %s", what)
+	}
+	return a.notify(1, "Opened %s · herdr stays on this one", what)
+}
+
 // launch runs tool t for alias.
 func (a *App) launch(t config.Tool, alias string) tea.Cmd {
 	if !available(t.Cmd) {
@@ -129,6 +160,11 @@ func (a *App) launch(t config.Tool, alias string) tea.Cmd {
 				}
 				return toolExitMsg{name: t.Name, err: err}
 			}, a.notify(1, "Opened %s for %s in a new tab", t.Name, alias))
+		}
+		if !t.InPlace && !launcher.InZellij() && herdrTabs() {
+			return tea.Batch(func() tea.Msg {
+				return tabOpenedMsg{alias: alias + " · " + t.Name, err: herdrTab(alias+" · "+t.Name, cmd.Args)}
+			}, a.notifyHerdr(t.Name+" for "+alias+" in a new tab"))
 		}
 		return tea.ExecProcess(cmd, func(err error) tea.Msg { return toolExitMsg{name: t.Name, err: err} })
 	}
@@ -169,6 +205,12 @@ func (a *App) editCurrent() tea.Cmd {
 	}
 	return a.edit(r.host.Location)
 }
+
+// Tests replace these, so they don't open tabs in the herdr they run in.
+var (
+	herdrTabs = launcher.HerdrTabs
+	herdrTab  = launcher.HerdrTab
+)
 
 // writeClipboard writes the local clipboard; tests replace it.
 var writeClipboard = clipboard.WriteAll
