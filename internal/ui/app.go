@@ -155,8 +155,9 @@ type (
 	}
 	watchMsg      struct{}
 	sessionEndMsg struct {
-		alias string
-		err   error
+		alias    string
+		err      error
+		herdrErr error // why it ran here and not in a herdr tab
 	}
 	tabOpenedMsg struct {
 		alias string
@@ -431,6 +432,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.refresh()
 		if msg.err != nil {
 			return a, a.notify(2, "ssh %s: %v", msg.alias, msg.err)
+		}
+		if msg.herdrErr != nil {
+			return a, a.notify(2, "%s opened here, not in a herdr tab: %v", msg.alias, msg.herdrErr)
 		}
 		return a, nil
 

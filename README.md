@@ -198,8 +198,8 @@ The `connect_mode` setting (change it on the Settings tab) decides where a sessi
 
 [herdr](https://herdr.dev) comes in two kinds and QiSSH works in both, opening the tab in the space it is in:
 
-- **The Herdr app** (terminals run by herdr-core): the tab is added at the end of the space, and the app stays on QiSSH's tab, since herdr-core has no way to switch it. The tab closes when the session ends. If ssh itself fails, or a tool ends with an error, it waits for `enter` first so you can read why. Sessions keep running after QiSSH quits.
-- **The herdr TUI**: herdr switches to the new tab. The command runs in the tab's shell, which stays open when the session ends.
+- **The Herdr app** (terminals run by herdr-core): the tab is added at the end of the space, and the app stays on QiSSH's tab, since herdr-core has no way to switch it. The tab closes when the session ends. If ssh itself fails, or a tool ends with an error, it waits for `enter` first so you can read why. Sessions keep running after QiSSH quits. On Windows a tab doesn't wait: its record stays in `hc ls --all` when ssh or a tool failed, for `hc read`, and records of sessions that ended well are removed the next time QiSSH opens a tab. If herdr-core doesn't answer, `auto` connects in this terminal and QiSSH comes back afterwards.
+- **The herdr TUI**: herdr switches to the new tab. The command is typed once the tab's shell is at its prompt, and the shell stays open when the session ends. If bash, zsh or fish isn't at its prompt within 15 seconds, the tab is closed and QiSSH says why.
 
 ## Config
 

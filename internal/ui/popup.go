@@ -44,7 +44,7 @@ func (a *App) openActions() tea.Cmd {
 	add := func(key, label, note string, run func() tea.Cmd) {
 		p.actions = append(p.actions, popupAction{key: key, label: label, note: note, run: run})
 	}
-	mode := a.connectMode()
+	mode, _ := a.connectMode()
 	note := map[string]string{
 		config.ConnectInPlace: "in this terminal",
 		config.ConnectZellij:  "in a new zellij tab",

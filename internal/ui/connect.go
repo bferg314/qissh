@@ -26,20 +26,23 @@ func SSHArgv(cfg *config.Config, alias string) []string {
 }
 
 // connectMode is where sessions open now: auto picks zellij, then Windows
-// Terminal, then herdr, then this terminal.
-func (a *App) connectMode() string {
+// Terminal, then herdr, then this terminal. The error is why auto couldn't
+// tell whether herdr can show a tab; the mode is then this terminal.
+func (a *App) connectMode() (string, error) {
 	if a.cfg.ConnectMode != config.ConnectAuto {
-		return a.cfg.ConnectMode
+		return a.cfg.ConnectMode, nil
 	}
 	switch {
 	case launcher.InZellij():
-		return config.ConnectZellij
+		return config.ConnectZellij, nil
 	case launcher.InWindowsTerminal():
-		return config.ConnectWT
-	case herdrTabs():
-		return config.ConnectHerdr
+		return config.ConnectWT, nil
 	}
-	return config.ConnectInPlace
+	ok, err := herdrTabs()
+	if ok {
+		return config.ConnectHerdr, nil
+	}
+	return config.ConnectInPlace, err
 }
 
 // connect opens a session to each alias.
@@ -47,7 +50,7 @@ func (a *App) connect(aliases ...string) tea.Cmd {
 	if len(aliases) == 0 {
 		return nil
 	}
-	mode := a.connectMode()
+	mode, herdrErr := a.connectMode()
 	switch mode {
 	case config.ConnectZellij:
 		if !launcher.InZellij() {
@@ -58,10 +61,18 @@ func (a *App) connect(aliases ...string) tea.Cmd {
 			return a.notify(2, "connect_mode is wt, but qissh isn't running inside Windows Terminal")
 		}
 	case config.ConnectHerdr:
-		if !herdrTabs() {
+		if a.cfg.ConnectMode == config.ConnectAuto {
+			break // auto has just checked
+		}
+		if ok, err := herdrTabs(); err != nil {
+			return a.notify(2, "Can't open a herdr tab: %v", err)
+		} else if !ok {
 			return a.notify(2, "connect_mode is herdr, but qissh isn't running in a herdr space")
 		}
 	default:
+		if len(aliases) > 1 && herdrErr != nil {
+			return a.notify(2, "Can't open herdr tabs: %v", herdrErr)
+		}
 		if len(aliases) > 1 {
 			return a.notify(2, "Opening several hosts at once needs zellij, Windows Terminal or herdr tabs")
 		}
@@ -118,11 +129,13 @@ func (a *App) connect(aliases ...string) tea.Cmd {
 	}
 
 	argv := SSHArgv(a.cfg, aliases[0])
-	if a.cfg.StayOpen && mode == config.ConnectInPlace {
+	// When herdr didn't answer, the session was meant for a tab with qissh
+	// still open beside it, so qissh at least comes back afterwards.
+	if (a.cfg.StayOpen || herdrErr != nil) && mode == config.ConnectInPlace {
 		a.refresh()
 		alias := aliases[0]
 		return tea.ExecProcess(exec.Command(argv[0], argv[1:]...), func(err error) tea.Msg {
-			return sessionEndMsg{alias: alias, err: err}
+			return sessionEndMsg{alias: alias, err: err, herdrErr: herdrErr}
 		})
 	}
 	// Quit first and let main run ssh, so the session gets a clean terminal
@@ -161,10 +174,13 @@ func (a *App) launch(t config.Tool, alias string) tea.Cmd {
 				return toolExitMsg{name: t.Name, err: err}
 			}, a.notify(1, "Opened %s for %s in a new tab", t.Name, alias))
 		}
-		if !t.InPlace && !launcher.InZellij() && herdrTabs() {
-			return tea.Batch(func() tea.Msg {
-				return tabOpenedMsg{alias: alias + " · " + t.Name, err: herdrTab(alias+" · "+t.Name, cmd.Args)}
-			}, a.notifyHerdr(t.Name+" for "+alias+" in a new tab"))
+		if !t.InPlace && !launcher.InZellij() {
+			// If herdr doesn't answer the tool runs here, and qissh comes back.
+			if ok, _ := herdrTabs(); ok {
+				return tea.Batch(func() tea.Msg {
+					return tabOpenedMsg{alias: alias + " · " + t.Name, err: herdrTab(alias+" · "+t.Name, cmd.Args)}
+				}, a.notifyHerdr(t.Name+" for "+alias+" in a new tab"))
+			}
 		}
 		return tea.ExecProcess(cmd, func(err error) tea.Msg { return toolExitMsg{name: t.Name, err: err} })
 	}
