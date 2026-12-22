@@ -269,7 +269,7 @@ func waitForShell(pane string) (string, error) {
 		}
 		if time.Now().After(deadline) {
 			if editsLines {
-				return "", fmt.Errorf("%s got to no prompt in %v; is its startup file asking something?", shell, shellTimeout)
+				return "", fmt.Errorf("%s had no prompt after %v; is its startup file asking something?", shell, shellTimeout)
 			}
 			return shell, nil
 		}
